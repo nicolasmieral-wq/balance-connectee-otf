@@ -63,6 +63,7 @@ But : que des collègues puissent utiliser le pavé avec une autre balance que l
 - [ ] Adaptateurs pour les autres prises : RJ11, RJ45, DB9.
 
 **La langue de la balance**
+- [x] Mode expert dans le générateur : format Elicom ou générique, vitesse libre, bits/parité/arrêt, entrée écoutée, unité, stabilité (répétitions ou texte), texte de surcharge, seuils. *Écrit et vérifié sur ordinateur, pas encore essayé sur une balance.*
 - [ ] Détecter automatiquement la vitesse (2400, 4800, 9600, 19200 bauds) et le format (8 bits sans parité, 7 bits parité paire).
 - [ ] Lecture générique du poids : un nombre, avec ou sans « kg » ou « g ».
 - [ ] Stabilité jugée par le boîtier lui-même : la même valeur reçue 4 ou 5 fois de suite. Ça marche pour toutes les marques.

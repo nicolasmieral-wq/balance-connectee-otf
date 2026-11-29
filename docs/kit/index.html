@@ -76,6 +76,13 @@ select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid 
 button{font:600 15px var(--f-texte);border-radius:8px;padding:10px 16px;cursor:pointer;border:1px solid var(--vernis)}
 .principal{background:var(--vernis);color:var(--surface)}
 .second{background:transparent;color:var(--vernis)}
+[hidden]{display:none!important}
+.expert{border:1px solid var(--trait);border-radius:10px;background:var(--papier)}
+.expert summary{cursor:pointer;padding:12px 14px;font-weight:600;font-size:14.5px}
+.expert summary:focus-visible{outline:2px solid var(--vernis);outline-offset:2px;border-radius:10px}
+.expert-corps{padding:0 14px 14px;display:flex;flex-direction:column;gap:14px}
+.expert .aide{font-size:13.5px;color:var(--doux)}
+.expert input[type=text],.expert input[type=number],.expert select{background:var(--surface)}
 .etat{font-size:14px;color:var(--doux);min-height:1.4em}
 pre.code{margin:0;background:var(--code-fond);color:var(--code-texte);font:12.5px/1.55 var(--f-mono);padding:16px;border-radius:10px;overflow:auto;max-height:560px;white-space:pre}
 /* Pas à pas */
@@ -187,6 +194,45 @@ html{scroll-behavior:smooth}
         </div>
         <label class="champ"><span>Nom du clavier vu par la tablette</span><input id="nom" type="text" maxlength="30" value="Pave balance"></label>
         <label class="coche"><input id="auto" type="checkbox"><span>Autoriser la touche Auto (essai seulement). Décochée, la touche Auto fait un simple éclair.</span></label>
+        <details class="expert" id="expert">
+          <summary>Mode expert : réglages de la balance</summary>
+          <div class="expert-corps">
+            <p class="aide">Pour une autre balance que l'Elicom S300FM. Les valeurs se trouvent dans la notice de la balance, au chapitre « interface série », « RS232 » ou « communication ». Sans notice, laisser les réglages d'origine.</p>
+            <div class="deux">
+              <label class="champ"><span>Format des données</span>
+                <select id="format"><option value="elicom" selected>Elicom (octet d'état + poids)</option><option value="generique">Générique (cherche le poids dans la ligne)</option></select>
+              </label>
+              <label class="champ"><span>Bits, parité, arrêt</span>
+                <select id="serie"><option value="8N1" selected>8N1 (le plus courant)</option><option value="7E1">7E1 (7 bits, parité paire)</option><option value="7O1">7O1 (7 bits, parité impaire)</option><option value="8E1">8E1</option><option value="8O1">8O1</option><option value="8N2">8N2</option><option value="7E2">7E2</option><option value="7N2">7N2</option></select>
+              </label>
+              <label class="champ"><span>Vitesse exacte (bauds)</span><input id="vitesse-libre" type="number" min="300" max="115200" step="1" placeholder="selon la liste"><small>Remplace la vitesse choisie plus haut. Vide : on garde la liste.</small></label>
+              <label class="champ"><span>Entrée écoutée</span>
+                <select id="entree"><option value="deux" selected>Les deux (RJ12 broches 4 et 5)</option><option value="A">Broche 5 seulement (D7)</option><option value="B">Broche 4 seulement (D8)</option></select>
+                <small>En format générique, choisir une seule entrée évite de lire des parasites sur l'autre.</small>
+              </label>
+            </div>
+            <div class="deux" id="reglages-elicom">
+              <label class="champ"><span>Bit « stable » (hexa)</span><input id="bit-stable" type="text" maxlength="4" value="10"></label>
+              <label class="champ"><span>Bit « surcharge » (hexa)</span><input id="bit-surcharge" type="text" maxlength="4" value="08"></label>
+            </div>
+            <div class="deux" id="reglages-generique" hidden>
+              <label class="champ"><span>Unité envoyée par la balance</span>
+                <select id="unite-trame"><option value="auto" selected>Lue dans la ligne (« kg » ou « g »), sinon kg</option><option value="kg">Toujours kg</option><option value="g">Toujours g</option></select>
+              </label>
+              <label class="champ"><span>Pesée stable quand…</span>
+                <select id="stabilite"><option value="repetition" selected>la même valeur revient plusieurs fois</option><option value="texte">la ligne contient un texte</option></select>
+              </label>
+              <label class="champ" id="champ-repetitions"><span>Nombre de valeurs identiques</span><input id="repetitions" type="number" min="2" max="20" value="4"><small>4 convient à une balance qui envoie en continu.</small></label>
+              <label class="champ" id="champ-texte-stable" hidden><span>Texte de stabilité</span><input id="texte-stable" type="text" maxlength="8" value="ST"><small>Souvent « ST » (stable) face à « US » (instable).</small></label>
+              <label class="champ"><span>Texte de surcharge</span><input id="texte-surcharge" type="text" maxlength="8" placeholder="ex. OL"><small>Facultatif.</small></label>
+            </div>
+            <div class="deux">
+              <label class="champ"><span>Plateau vide en dessous de (g)</span><input id="zero" type="number" min="0" max="1000" value="5"></label>
+              <label class="champ"><span>Attente d'une pesée stable (s)</span><input id="attente" type="number" min="1" max="15" value="3"></label>
+            </div>
+            <button type="button" class="second" id="expert-defaut" style="align-self:flex-start;padding:4px 10px;font-size:13px">Réglages d'origine (Elicom S300FM)</button>
+          </div>
+        </details>
         <div class="champ"><span>Disposition des touches</span>
           <div class="pave-legende"><span>arrière du pavé (LED)</span><span>vue de dessus</span></div>
           <div class="pave" id="pave"></div>
@@ -326,6 +372,7 @@ html{scroll-behavior:smooth}
       <article class="phase"><header><span class="lettre">J</span><h3>Préparer la balance</h3></header>
         <ol class="etapes">
           <li><div><p>Dans le menu de réglage de l'Elicom S300FM (notice, chapitre communication) : <code>PROT1 = 08</code>, <code>BAUD1 = 009.6</code>, <code>PAR-1 = 00</code>, <code>NET1 = 00</code>. Ce sont les réglages déjà validés avec le script de la caisse.</p></div></li>
+          <li><div><p><b>Autre balance :</b> relève dans sa notice la vitesse, le format (par exemple 8N1 ou 7E1) et l'allure d'une ligne envoyée, puis ouvre le <b>mode expert</b> du <a href="#firmware">générateur</a>. Le format « générique » cherche le poids dans chaque ligne, quelle que soit la marque, à condition que la balance l'envoie d'elle-même (en continu ou à chaque pesée).</p><p class="verif">Le brochage de la prise doit rester compatible : sortie de la balance sur la broche 4 ou 5, masse sur la broche 3. Sinon, il faut un câble adaptateur.</p></div></li>
           <li><div><p>Vérifie le câble RJ12 : prises tenues côte à côte, languettes du même côté, les couleurs doivent être dans le même ordre. Un câble croisé déplace la masse.</p></div></li>
         </ol></article>
 
@@ -406,7 +453,12 @@ html{scroll-behavior:smooth}
       ordre.forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=F.ACTIONS[k].replace('Chiffre ','').replace('Virgule (séparateur)','Virgule').replace('Double zéro','00').replace('Auto (essai)','Auto');if(k===t)o.selected=true;s.appendChild(o)});
       s.onchange=function(){touches[r][c]=s.value;maj()};p.appendChild(s)})})}
 
-  function options(){return{touches:touches,disposition:$('disposition').value,separateur:$('separateur').value,unite:$('unite').value,apres:$('apres').value,vitesse:parseInt($('vitesse').value,10),auto:$('auto').checked,nom:$('nom').value}}
+  function options(){return{touches:touches,disposition:$('disposition').value,separateur:$('separateur').value,unite:$('unite').value,apres:$('apres').value,vitesse:parseInt($('vitesse').value,10),auto:$('auto').checked,nom:$('nom').value,
+    format:$('format').value,serie:$('serie').value,entree:$('entree').value,
+    bitStable:parseInt($('bit-stable').value,16),bitSurcharge:parseInt($('bit-surcharge').value,16),
+    uniteTrame:$('unite-trame').value,stabilite:$('stabilite').value,repetitions:$('repetitions').value,
+    texteStable:$('texte-stable').value,texteSurcharge:$('texte-surcharge').value,zero:$('zero').value,attente:$('attente').value,
+    vitesse:parseInt($('vitesse-libre').value,10)||parseInt($('vitesse').value,10)}}
   var code='';
   function maj(){
     code=F.generer(options());$('code').textContent=code;
@@ -414,6 +466,13 @@ html{scroll-behavior:smooth}
     $('etat').textContent=peser?'Programme prêt : '+code.split('\n').length+' lignes.':'Attention : aucune touche Peser dans la disposition.';
   }
   ['disposition','separateur','unite','apres','vitesse','auto','nom'].forEach(function(id){$(id).addEventListener(id==='nom'?'input':'change',maj)});
+  function majExpert(){var g=$('format').value==='generique';$('reglages-elicom').hidden=g;$('reglages-generique').hidden=!g;
+    var t=$('stabilite').value==='texte';$('champ-repetitions').hidden=t;$('champ-texte-stable').hidden=!t}
+  $('expert').addEventListener('input',function(){majExpert();maj()});
+  $('expert').addEventListener('change',function(){majExpert();maj()});
+  $('expert-defaut').onclick=function(){var d=F.DEFAUT;$('format').value=d.format;$('serie').value=d.serie;$('entree').value=d.entree;$('vitesse-libre').value='';
+    $('bit-stable').value='10';$('bit-surcharge').value='08';$('unite-trame').value=d.uniteTrame;$('stabilite').value=d.stabilite;$('repetitions').value=d.repetitions;
+    $('texte-stable').value=d.texteStable;$('texte-surcharge').value='';$('zero').value=d.zero;$('attente').value=d.attente;majExpert();maj()};
   $('formulaire').addEventListener('submit',function(e){e.preventDefault()});
   $('defaut').onclick=function(){touches=F.DEFAUT.touches.map(function(r){return r.slice()});construirePave();maj()};
 
