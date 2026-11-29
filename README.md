@@ -98,6 +98,10 @@ Utilisez-le uniquement sur une ferme ou une vente de test, jamais pour une vraie
 - [Dépannage](docs/DEPANNAGE.md)
 - [Autres balances et protocoles](docs/AUTRES-BALANCES.md)
 
+## Feuille de route
+
+Bluetooth, batterie qui recharge la tablette, jauge batterie, compatibilité avec d'autres balances : voir [FEUILLE-DE-ROUTE.md](FEUILLE-DE-ROUTE.md).
+
 ## Pour les développeurs
 
 Le script est un seul fichier sans dépendance. Les tests se lancent avec Node.js :
