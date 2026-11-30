@@ -19,6 +19,7 @@
     vitesse: 9600,
     auto: false,
     nom: 'Pave balance',
+    test: false,                // test des touches : chaque touche tape « rangée colonne »
     // Mode expert : réglages de la balance
     format: 'elicom',           // elicom | generique
     serie: '8N1',               // 8N1 8E1 8O1 8N2 7E1 7O1 7E2 7N2
@@ -211,7 +212,7 @@ ${generique
     après la pesée         : ${{ rien: 'rien', ent: 'touche Entrée', tab: 'touche Tabulation' }[o.apres]}
     balance                : ${vitesse} bauds, ${serie}, entrée ${entree}
     trame                  : ${descBalance}
-    mode Auto              : ${o.auto ? 'autorisé (essai)' : 'désactivé'}
+    mode Auto              : ${o.auto ? 'autorisé (essai)' : 'désactivé'}${o.test ? '\n    TEST DES TOUCHES       : chaque touche tape son numéro de rangée puis de colonne (11 à 44)' : ''}
 
   Arduino IDE : carte "XIAO_ESP32S3" (paquet esp32 d'Espressif),
   menu Outils > USB Mode : "USB-OTG (TinyUSB)".
@@ -234,6 +235,7 @@ const uint32_t FORMAT_SERIE = SERIAL_${serie};
 const uint8_t  DECIMALES    = ${decimales};          // 0 = grammes
 const uint8_t  APRES_PESEE  = ${apres};          // 0 rien, 1 Entrée, 2 Tabulation
 const bool     AUTO_PERMIS  = ${o.auto ? 'true' : 'false'};
+const bool     MODE_TEST    = ${o.test ? 'true' : 'false'};   // chaque touche tape « rangée colonne » puis Entrée
 const uint32_t FRAICHEUR_MS = 1500;       // une mesure plus vieille est ignorée
 const uint32_t ATTENTE_STABLE_MS = ${attente * 1000};  // délai max pour une pesée stable
 const long     SEUIL_ZERO_G = ${zero};          // en dessous : plateau vide
@@ -366,7 +368,10 @@ void scanner() {
       if (appuye != brut[r][c]) { brut[r][c] = appuye; change[r][c] = millis(); }
       if (brut[r][c] != etat[r][c] && millis() - change[r][c] >= ANTI_REBOND_MS) {
         etat[r][c] = brut[r][c];
-        if (etat[r][c]) action(TOUCHES[r][c]);
+        if (etat[r][c]) {
+          if (MODE_TEST) { taperChiffre(r + 1); taperChiffre(c + 1); appuyer(0, CODE_ENTREE); }
+          else action(TOUCHES[r][c]);
+        }
       }
     }
     pinMode(LIGNES[r], INPUT);   // rangée au repos : haute impédance

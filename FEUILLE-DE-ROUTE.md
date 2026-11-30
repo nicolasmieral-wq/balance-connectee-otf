@@ -8,7 +8,8 @@ Rappel valable pour toutes les versions : une balance qui transmet son poids à 
 
 ## v0.1 : à terminer d'abord
 
-- [ ] Monter le premier pavé (étapes F à L de la page du kit).
+- [ ] Monter le premier pavé (étapes F à L de la page du kit). Premier montage : barrettes du XIAO difficiles à souder après les boutons, ordre de soudure corrigé.
+- [x] Programme de test des touches dans le générateur (chaque touche tape « rangée colonne »).
 - [ ] Tester les 16 touches sur tablette Android et sur iPad (adaptateur Lightning).
 - [ ] Tester avec l'Elicom S300FM : noter si les poids arrivent par **D7** (RJ12 broche 5) ou par **D8** (broche 4).
 - [ ] Ajouter au programme un petit mode test : la LED fait 1 éclair si les trames arrivent sur D7, 2 si elles arrivent sur D8.
@@ -48,6 +49,7 @@ But : un pavé autonome, sans câble sur le stand, qui peut aussi recharger la t
 - [ ] Prévoir les ouvertures : sortie USB-C vers la tablette, entrée de recharge, interrupteur, voyants du module.
 
 **Circuit (facultatif pour la v0.2)**
+- [ ] Écarter les barrettes du XIAO (J2, J3) des boutons SW1, SW5 et SW9 : à 1,2 mm des boutons, on ne peut pas les souder une fois les boutons posés (constaté au premier montage). En attendant, l'ordre de soudure de la page du kit a été changé : barrettes d'abord, boutons ensuite, XIAO à la fin.
 - [ ] Mettre sur le circuit l'interrupteur à glissière, le connecteur de batterie, la diode et le pont de mesure.
 
 ## v2 : compatible avec d'autres marques de balances
