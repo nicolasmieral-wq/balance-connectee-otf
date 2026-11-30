@@ -1,6 +1,6 @@
 /*
   Pavé balance OTF : programme du XIAO ESP32-S3
-  Généré le 2026-11-14 par le générateur du kit (github.com/nicolasmieral-wq/balance-connectee-otf).
+  Généré le 2026-11-30 par le générateur du kit (github.com/nicolasmieral-wq/balance-connectee-otf).
 
   PROTOTYPE NON TESTÉ. Réservé aux essais : un lien automatique balance -> caisse
   doit être certifié pour la vente au poids. Ne pas utiliser pour vendre.
@@ -10,7 +10,8 @@
     séparateur décimal     : ","
     poids tapé en          : kg, 3 décimales
     après la pesée         : rien
-    balance                : 9600 bauds, 8N1 (Elicom S300FM : PROT1=08)
+    balance                : 9600 bauds, 8N1, entrée broches 4 et 5 (D7 et D8)
+    trame                  : Elicom (octet d'état + "+000.245"), stable = 0x10, surcharge = 0x08
     mode Auto              : désactivé
 
   Arduino IDE : carte "XIAO_ESP32S3" (paquet esp32 d'Espressif),
@@ -30,6 +31,7 @@ const uint8_t RX_B = D8;                          // MAX3232 R2OUT (RJ12 broche 
 
 // ---------------- Réglages ----------------
 const uint32_t VITESSE      = 9600;
+const uint32_t FORMAT_SERIE = SERIAL_8N1;
 const uint8_t  DECIMALES    = 3;          // 0 = grammes
 const uint8_t  APRES_PESEE  = 0;          // 0 rien, 1 Entrée, 2 Tabulation
 const bool     AUTO_PERMIS  = false;
@@ -55,6 +57,15 @@ const Touche TOUCHES[4][4] = {
   {{CHIFFRE, 0}, {DOUBLE_ZERO, 0}, {SEPARATEUR, 0}, {AUTO, 0}}
 };
 
+// Types déclarés avant toute fonction : Arduino IDE ajoute les déclarations
+// des fonctions avant la première d'entre elles.
+struct Mesure { long grammes; bool stable; bool surcharge; uint32_t quand; bool valide; };
+Mesure derniere = {0, false, false, 0, false};
+
+struct Lecteur { uint8_t t[16]; uint8_t n; };
+Lecteur lecteurA = {{0}, 0}, lecteurB = {{0}, 0};
+
+
 // ---------------- Envoi des touches ----------------
 void appuyer(uint8_t modificateur, uint8_t code) {
   KeyReport r = {modificateur, 0, {code, 0, 0, 0, 0, 0}};
@@ -70,12 +81,8 @@ void taperSeparateur() { appuyer(CODE_SEPARATEUR[0], CODE_SEPARATEUR[1]); }
 
 // ---------------- Lecture de la balance ----------------
 // Trame Elicom : 1 octet d'état, "+000.245", retour chariot (0x0D).
-// État : 0x10 = stable, 0x08 = surcharge.
-struct Mesure { long grammes; bool stable; bool surcharge; uint32_t quand; bool valide; };
-Mesure derniere = {0, false, false, 0, false};
-
-struct Lecteur { uint8_t t[16]; uint8_t n; };
-Lecteur lecteurA = {{0}, 0}, lecteurB = {{0}, 0};
+// État : bit stable et bit surcharge, réglables ci-dessous.
+const uint8_t BIT_STABLE = 0x10, BIT_SURCHARGE = 0x08;
 
 void traiterTrame(const uint8_t *t, uint8_t n) {
   if (n != 9) return;
@@ -89,7 +96,7 @@ void traiterTrame(const uint8_t *t, uint8_t n) {
     g = g * 10 + (c - '0');
   }
   if (v[0] == '-') g = -g;
-  derniere = {g, (t[0] & 0x10) != 0, (t[0] & 0x08) != 0, (uint32_t)millis(), true};
+  derniere = {g, (t[0] & BIT_STABLE) != 0, (t[0] & BIT_SURCHARGE) != 0, (uint32_t)millis(), true};
 }
 
 void lire(HardwareSerial &port, Lecteur &l) {
@@ -209,8 +216,8 @@ void setup() {
   for (uint8_t r = 0; r < 4; r++) pinMode(LIGNES[r], INPUT);
   for (uint8_t c = 0; c < 4; c++) pinMode(COLONNES[c], INPUT_PULLUP);
   pinMode(BROCHE_LED, OUTPUT);
-  Serial1.begin(VITESSE, SERIAL_8N1, RX_A, -1);   // réception seule : rien n'est envoyé à la balance
-  Serial2.begin(VITESSE, SERIAL_8N1, RX_B, -1);
+  Serial1.begin(VITESSE, FORMAT_SERIE, RX_A, -1); // réception seule : rien n'est envoyé à la balance
+  Serial2.begin(VITESSE, FORMAT_SERIE, RX_B, -1);
   USB.productName("Pave balance");
   clavier.begin();
   USB.begin();

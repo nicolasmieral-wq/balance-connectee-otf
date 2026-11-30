@@ -99,11 +99,6 @@
 // Trame Elicom : 1 octet d'état, "+000.245", retour chariot (0x0D).
 // État : bit stable et bit surcharge, réglables ci-dessous.
 const uint8_t BIT_STABLE = ${hex(bitStable)}, BIT_SURCHARGE = ${hex(bitSurcharge)};
-struct Mesure { long grammes; bool stable; bool surcharge; uint32_t quand; bool valide; };
-Mesure derniere = {0, false, false, 0, false};
-
-struct Lecteur { uint8_t t[16]; uint8_t n; };
-Lecteur lecteurA = {{0}, 0}, lecteurB = {{0}, 0};
 
 void traiterTrame(const uint8_t *t, uint8_t n) {
   if (n != 9) return;
@@ -140,11 +135,6 @@ const uint8_t REPETITIONS      = ${repetitions};      // même valeur N fois de 
 const char    TEXTE_STABLE[]   = "${texteStable}";
 const char    TEXTE_SURCHARGE[] = "${texteSurcharge}";
 
-struct Mesure { long grammes; bool stable; bool surcharge; uint32_t quand; bool valide; };
-Mesure derniere = {0, false, false, 0, false};
-
-struct Lecteur { uint8_t t[48]; uint8_t n; long precedent; uint8_t repetitions; };
-Lecteur lecteurA = {{0}, 0, 0, 0}, lecteurB = {{0}, 0, 0, 0};
 
 bool contient(const char *ligne, const char *motif) { return motif[0] && strstr(ligne, motif) != nullptr; }
 bool chiffre(char c) { return c >= '0' && c <= '9'; }
@@ -199,6 +189,13 @@ void lire(HardwareSerial &port, Lecteur &l) {
 }
 
 `;
+
+    var mesure = `struct Mesure { long grammes; bool stable; bool surcharge; uint32_t quand; bool valide; };
+Mesure derniere = {0, false, false, 0, false};
+
+${generique
+  ? 'struct Lecteur { uint8_t t[48]; uint8_t n; long precedent; uint8_t repetitions; };\nLecteur lecteurA = {{0}, 0, 0, 0}, lecteurB = {{0}, 0, 0, 0};\n'
+  : 'struct Lecteur { uint8_t t[16]; uint8_t n; };\nLecteur lecteurA = {{0}, 0}, lecteurB = {{0}, 0};\n'}`;
 
     return `/*
   Pavé balance OTF : programme du XIAO ESP32-S3
@@ -255,6 +252,10 @@ struct Touche { Action action; uint8_t valeur; };
 const Touche TOUCHES[4][4] = {
 ${lignes}
 };
+
+// Types déclarés avant toute fonction : Arduino IDE ajoute les déclarations
+// des fonctions avant la première d'entre elles.
+${mesure}
 
 // ---------------- Envoi des touches ----------------
 void appuyer(uint8_t modificateur, uint8_t code) {
