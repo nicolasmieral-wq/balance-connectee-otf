@@ -41,3 +41,7 @@ Le schéma de câblage ci-dessous correspond à l'ancienne version sur plaque à
 - Câble balance droit (broche 1 sur 1) : un câble téléphonique croisé déplacerait la masse.
 
 Le programme du XIAO n'est pas encore écrit.
+
+## Cales de soudure du XIAO
+
+`cales-xiao.stl` (script `generer_cale.py`) : deux peignes de 2,5 mm à glisser entre le bloc de plastique des barrettes et le XIAO pendant la soudure, puis à retirer. Ils placent le XIAO à 5 mm sous le circuit, prise USB-C vers le circuit, en face de l'ouverture de la base. Schéma : `schema_xiao.py`.

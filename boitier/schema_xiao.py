@@ -1,4 +1,4 @@
-"""Schéma de montage du XIAO (barrettes standard, deux blocs empilés). Usage : python3 schema_xiao.py sortie.png"""
+"""Schéma de montage du XIAO (barrettes standard, cale imprimée amovible). Usage : python3 schema_xiao.py sortie.png"""
 import sys
 import matplotlib
 matplotlib.use('Agg')
@@ -22,23 +22,22 @@ def fleche(ax, a, b, **k):
     ax.annotate('', xy=a, xytext=b, arrowprops=dict(arrowstyle='->', lw=k.pop('lw', 1.2), **k))
 
 
-# ---- 1. Préparer la barrette
+# ---- 1. La cale imprimée (vue de dessus)
 ax = axs[0]
-ax.set_title('1. Préparer chaque morceau de 7 broches', fontsize=13, weight='bold', loc='left')
-for i in range(3):
-    R(ax, 1.15 + i * 1.3, 0, 0.3, 11.5, '#c9a227', lw=0.5)
-R(ax, 0.7, 3, 4.0, 2.5, '#333')
-T(ax, 5.1, 4.0, 'bloc d\'origine (2,5 mm)')
-R(ax, 0.7, 8.6, 4.0, 2.5, '#777', ls='--')
-T(ax, 5.1, 9.4, 'bloc vide, pris sur un\nautre morceau (2,5 mm)')
-fleche(ax, (2.7, 5.7), (2.7, 8.4), lw=1.8, color='#1f6b45')
-T(ax, 5.1, 6.8, 'le faire glisser\njusqu\'au contact', fontsize=10, color='#1f6b45')
-T(ax, 0.2, 12.2, 'côté long : ira dans le circuit', fontsize=10)
-T(ax, 0.2, -1.4, 'côté court (3 mm) : ira dans le XIAO', fontsize=10)
-T(ax, 0.2, -3.6, 'Bloc vide : sur un autre morceau de 7, arrache les\nbroches à la pince une par une (ou pousse-les sur la table).',
-  fontsize=9.5, color='#555')
-ax.set_xlim(0, 11)
-ax.set_ylim(-4.8, 14)
+ax.set_title('1. La cale imprimée (cales-xiao.stl), vue de dessus', fontsize=13, weight='bold', loc='left')
+R(ax, 0.5, 2.6, 24.5, 6.5, '#f2d22e')
+bords = [0.5] + [x for i in range(7) for x in (3.5 + i * 2.54 - 0.55, 3.5 + i * 2.54 + 0.55)] + [19.24 + 3.5 - 0.5]
+for x0, x1 in zip(bords[0::2], bords[1::2]):
+    R(ax, x0, 1.5, x1 - x0, 1.2, '#f2d22e', lw=0.6)
+for i in range(7):
+    R(ax, 3.5 + i * 2.54 - 0.32, 1.78, 0.64, 0.64, '#c9a227', lw=0.5)
+T(ax, 0.5, 0.2, 'les broches entrent dans les fentes', fontsize=10)
+T(ax, 7, 5.5, 'épaisseur 2,5 mm', fontsize=10)
+fleche(ax, (12, 12.3), (12, 9.6), lw=1.8, color='#1f6b45')
+T(ax, 12.6, 10.8, 'après soudure : tirer vers l\'extérieur', fontsize=10, color='#1f6b45')
+T(ax, 0.5, -2.6, 'Une cale par rangée de broches. Le bloc de plastique\nde la barrette (2,5 mm) + la cale (2,5 mm) = 5 mm.', fontsize=10)
+ax.set_xlim(0, 27)
+ax.set_ylim(-4, 14)
 ax.axis('off')
 ax.set_aspect('equal')
 
@@ -51,10 +50,10 @@ ax.plot([-3, -3, -1, -1], [8, 18, 18, 8], color='#1f6b45', lw=1, ls='--')
 T(ax, -3.4, 4, 'paroi\ngauche', fontsize=8.5, ha='right', va='center')
 T(ax, -3.4, 13, 'ouverture\nUSB\n(8 à 18 mm)', fontsize=8.5, ha='right', va='center', color='#1f6b45')
 R(ax, 0.7, 17, 23, 1.6, '#2e8b57')                           # circuit
-R(ax, 2.3, 12, 16.5, 2.5, '#333', alpha=0.85)                # bloc d'origine
-R(ax, 2.3, 14.5, 16.5, 2.5, '#777', alpha=0.85)              # bloc vide
+R(ax, 2.3, 14.5, 16.5, 2.5, '#333', alpha=0.9)               # bloc de la barrette, contre le circuit
+R(ax, 1.8, 12, 17.5, 2.5, '#f2d22e', alpha=0.55, ls='--')     # cale imprimée, retirée après soudure
 for i in range(7):
-    R(ax, 3.2 + 2.54 * i, 9.4, 0.3, 11.0, '#c9a227', lw=0.5)
+    R(ax, 3.2 + 2.54 * i, 9.1, 0.3, 11.5, '#c9a227', lw=0.5)
 R(ax, -0.3, 10.8, 21, 1.2, '#1a5fa0')                        # XIAO
 R(ax, -1.2, 12, 6.5, 3.2, '#ddd', lw=0.8)                    # USB-C
 T(ax, 2.0, 13.3, 'USB-C', fontsize=8, ha='center')
@@ -63,14 +62,14 @@ for x in (2.6, 15.1):
     R(ax, x - 0.3, 16.3, 0.6, 0.7, '#999', lw=0.5)            # pattes SW5 / SW6
 X = 26.5
 labels = [
-    (21.0, 'pattes des boutons SW5, SW6 : coupées au ras', (15.1, 16.6), '#222'),
-    (18.6, 'circuit, posé sur les plots (17 mm)', (23.5, 17.8), '#222'),
-    (16.0, 'ruban isolant (Kapton) sur la prise USB-C\net sur le capot métallique du XIAO', (5.2, 15.35), '#a8612b'),
-    (13.2, '2 blocs empilés = 5 mm', (18.8, 14.5), '#222'),
-    (10.6, 'XIAO, capot et prise USB-C vers le HAUT ;\nsoudures sur sa face plate, en bas', (20.6, 11.4), '#222'),
+    (21.6, 'pattes des boutons SW5, SW6 : coupées au ras', (15.1, 16.6), '#222'),
+    (19.2, 'circuit, posé sur les plots (17 mm)', (23.5, 17.8), '#222'),
+    (16.6, 'ruban isolant (Kapton) sur la prise USB-C\net sur le capot métallique du XIAO', (5.2, 15.35), '#a8612b'),
+    (13.3, 'bloc de la barrette (2,5 mm) + cale imprimée\n(2,5 mm, retirée après soudure) = 5 mm', (19.3, 13.3), '#222'),
+    (9.8, 'XIAO, capot et prise USB-C vers le HAUT ;\nsoudures sur sa face plate, en bas', (20.6, 11.4), '#222'),
 ]
 for y, txt, cible, col in labels:
-    T(ax, X, y, txt, fontsize=10, color=col, va='center', weight='bold' if '5 mm' in txt else 'normal')
+    T(ax, X, y, txt, fontsize=10, color=col, va='center', weight='bold' if '= 5 mm' in txt else 'normal')
     fleche(ax, cible, (X - 0.3, y), lw=0.8, color=col)
 ax.set_xlim(-8, 52)
 ax.set_ylim(-1, 23)

@@ -26,7 +26,7 @@ PAS_TOUCHE, TROU_TOUCHE = 15.0, 12.4       # 4 x 4 touches à capuchon carré de
 GRILLE_Y0 = 18.5                            # laisse la place à la prise RJ12 sous le circuit
 LED = (57.5, 82.0, 3.2)                     # x, y, côté du trou carré
 
-# XIAO monté prise USB-C vers le circuit, 5 mm sous lui (barrettes standard, deux blocs de plastique empilés) :
+# XIAO monté prise USB-C vers le circuit, 5 mm sous lui (barrettes standard + cale imprimée de 2,5 mm, generer_cale.py) :
 # prise centrée vers z = 13,7. Ouverture large, ouverte vers le haut (fermée par le couvercle) pour tolérer +-3 mm.
 USB = (47.6, 61.6, 8.0, COUPE)              # y0, y1, z0, z1 dans la paroi gauche
 RJ12 = (25.0, 45.0, 3.0, COUPE)             # encoche du bord avant, ouverte vers le haut (20 mm : passe les ergots latéraux de la prise)
