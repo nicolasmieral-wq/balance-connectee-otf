@@ -28,7 +28,7 @@ Circuit 62,6 × 84,6 mm, 2 couches, pistes 0,3 mm, isolement 0,2 mm (0,25 mm mes
 ## À vérifier avant de commander
 
 - Écart entre les deux rangées de broches du XIAO (15,24 mm retenu) : mesurer au pied à coulisse.
-- Longueur des barrettes du XIAO (environ 14 mm entre le XIAO et le circuit).
+- XIAO monté prise USB-C vers le circuit (sinon les rangées D0-D6 et 5V-D7 sont inversées) ; 12,5 mm (12 à 13) entre le dessous du circuit et la carte du XIAO, pour que la prise USB-C tombe en face de l’ouverture du boîtier (z 2 à 8,5 mm).
 - Hauteur des boutons et capuchons par rapport au couvercle (circuit à z = 17, dessous du couvercle à z = 26).
 - Sens d'ouverture de la prise RJ12 (vers le bord avant).
 
