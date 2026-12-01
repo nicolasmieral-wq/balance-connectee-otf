@@ -219,6 +219,7 @@ ${generique
 */
 #include "USB.h"
 #include "USBHIDKeyboard.h"
+#include "esp32-hal-tinyusb.h"   // usb_persist_restart : mode chargement sans le bouton B
 
 USBHIDKeyboard clavier;
 
@@ -378,10 +379,26 @@ void scanner() {
   }
 }
 
+// Touche en haut à gauche maintenue en branchant : le XIAO redémarre en mode
+// chargement (comme avec le bouton B), pour téléverser un nouveau programme.
+bool toucheChargementMaintenue() {
+  pinMode(LIGNES[0], OUTPUT);
+  digitalWrite(LIGNES[0], LOW);
+  delay(5);
+  bool appuye = digitalRead(COLONNES[0]) == LOW;
+  pinMode(LIGNES[0], INPUT);
+  return appuye;
+}
+
 void setup() {
   for (uint8_t r = 0; r < 4; r++) pinMode(LIGNES[r], INPUT);
   for (uint8_t c = 0; c < 4; c++) pinMode(COLONNES[c], INPUT_PULLUP);
   pinMode(BROCHE_LED, OUTPUT);
+  if (toucheChargementMaintenue()) {
+    digitalWrite(BROCHE_LED, HIGH);               // LED fixe : mode chargement
+    delay(300);
+    usb_persist_restart(RESTART_BOOTLOADER);
+  }
   Serial1.begin(VITESSE, FORMAT_SERIE, RX_A, -1); // réception seule : rien n'est envoyé à la balance
   Serial2.begin(VITESSE, FORMAT_SERIE, RX_B, -1);
   USB.productName("${nom}");

@@ -1,6 +1,6 @@
 /*
   Pavé balance OTF : programme du XIAO ESP32-S3
-  Généré le 2026-11-30 par le générateur du kit (github.com/nicolasmieral-wq/balance-connectee-otf).
+  Généré le 2026-12-01 par le générateur du kit (github.com/nicolasmieral-wq/balance-connectee-otf).
 
   PROTOTYPE NON TESTÉ. Réservé aux essais : un lien automatique balance -> caisse
   doit être certifié pour la vente au poids. Ne pas utiliser pour vendre.
@@ -19,6 +19,7 @@
 */
 #include "USB.h"
 #include "USBHIDKeyboard.h"
+#include "esp32-hal-tinyusb.h"   // usb_persist_restart : mode chargement sans le bouton B
 
 USBHIDKeyboard clavier;
 
@@ -35,6 +36,7 @@ const uint32_t FORMAT_SERIE = SERIAL_8N1;
 const uint8_t  DECIMALES    = 3;          // 0 = grammes
 const uint8_t  APRES_PESEE  = 0;          // 0 rien, 1 Entrée, 2 Tabulation
 const bool     AUTO_PERMIS  = false;
+const bool     MODE_TEST    = false;   // chaque touche tape « rangée colonne » puis Entrée
 const uint32_t FRAICHEUR_MS = 1500;       // une mesure plus vieille est ignorée
 const uint32_t ATTENTE_STABLE_MS = 3000;  // délai max pour une pesée stable
 const long     SEUIL_ZERO_G = 5;          // en dessous : plateau vide
@@ -205,17 +207,36 @@ void scanner() {
       if (appuye != brut[r][c]) { brut[r][c] = appuye; change[r][c] = millis(); }
       if (brut[r][c] != etat[r][c] && millis() - change[r][c] >= ANTI_REBOND_MS) {
         etat[r][c] = brut[r][c];
-        if (etat[r][c]) action(TOUCHES[r][c]);
+        if (etat[r][c]) {
+          if (MODE_TEST) { taperChiffre(r + 1); taperChiffre(c + 1); appuyer(0, CODE_ENTREE); }
+          else action(TOUCHES[r][c]);
+        }
       }
     }
     pinMode(LIGNES[r], INPUT);   // rangée au repos : haute impédance
   }
 }
 
+// Touche en haut à gauche maintenue en branchant : le XIAO redémarre en mode
+// chargement (comme avec le bouton B), pour téléverser un nouveau programme.
+bool toucheChargementMaintenue() {
+  pinMode(LIGNES[0], OUTPUT);
+  digitalWrite(LIGNES[0], LOW);
+  delay(5);
+  bool appuye = digitalRead(COLONNES[0]) == LOW;
+  pinMode(LIGNES[0], INPUT);
+  return appuye;
+}
+
 void setup() {
   for (uint8_t r = 0; r < 4; r++) pinMode(LIGNES[r], INPUT);
   for (uint8_t c = 0; c < 4; c++) pinMode(COLONNES[c], INPUT_PULLUP);
   pinMode(BROCHE_LED, OUTPUT);
+  if (toucheChargementMaintenue()) {
+    digitalWrite(BROCHE_LED, HIGH);               // LED fixe : mode chargement
+    delay(300);
+    usb_persist_restart(RESTART_BOOTLOADER);
+  }
   Serial1.begin(VITESSE, FORMAT_SERIE, RX_A, -1); // réception seule : rien n'est envoyé à la balance
   Serial2.begin(VITESSE, FORMAT_SERIE, RX_B, -1);
   USB.productName("Pave balance");
