@@ -26,8 +26,10 @@ PAS_TOUCHE, TROU_TOUCHE = 15.0, 12.4       # 4 x 4 touches à capuchon carré de
 GRILLE_Y0 = 18.5                            # laisse la place à la prise RJ12 sous le circuit
 LED = (57.5, 82.0, 3.2)                     # x, y, côté du trou carré
 
-USB = (49.6, 59.6, 2.0, 8.5)                # y0, y1, z0, z1 dans la paroi gauche (XIAO du circuit pave-balance)
-RJ12 = (28.0, 42.0, 3.0, COUPE)             # encoche du bord avant, ouverte vers le haut
+# XIAO monté prise USB-C vers le circuit, 5 mm sous lui (barrettes standard, deux blocs de plastique empilés) :
+# prise centrée vers z = 13,7. Ouverture large, ouverte vers le haut (fermée par le couvercle) pour tolérer +-3 mm.
+USB = (47.6, 61.6, 8.0, COUPE)              # y0, y1, z0, z1 dans la paroi gauche
+RJ12 = (25.0, 45.0, 3.0, COUPE)             # encoche du bord avant, ouverte vers le haut (20 mm : passe les ergots latéraux de la prise)
 PLOTS = ((6.7, 6.7), (63.3, 6.7), (6.7, 85.3), (63.3, 85.3))   # sous les trous M2,5 du circuit
 PLOT_COTE, PLOT_TROU, PLOT_HAUT = 5.0, 2.2, 17.0               # le circuit repose à z = 17
 
@@ -61,6 +63,8 @@ def plein_dessus(x, y, z):
             dans(y, j + LEVRE_EPAISSEUR, LONGUEUR - j - LEVRE_EPAISSEUR)
         if y < j + LEVRE_EPAISSEUR and dans(x, RJ12[0] - 1, RJ12[1] + 1):
             return False                                      # dégagement au-dessus du RJ12
+        if x < j + LEVRE_EPAISSEUR and dans(y, USB[0] - 1, USB[1] + 1):
+            return False                                      # dégagement de la prise USB-C
         return dans_levre and not creux
     if not (0 < x < LARGEUR and 0 < y < LONGUEUR and COUPE < z < HAUTEUR):
         return False
@@ -201,7 +205,8 @@ def dessus():
     e = j + LEVRE_EPAISSEUR
     xs = [0, PAROI, LARGEUR - PAROI, LARGEUR, j, e, LARGEUR - j, LARGEUR - e, RJ12[0] - 1, RJ12[1] + 1,
           CHANFREIN, LARGEUR - CHANFREIN]
-    ys = [0, PAROI, LONGUEUR - PAROI, LONGUEUR, j, e, LONGUEUR - j, LONGUEUR - e, CHANFREIN, LONGUEUR - CHANFREIN]
+    ys = [0, PAROI, LONGUEUR - PAROI, LONGUEUR, j, e, LONGUEUR - j, LONGUEUR - e, CHANFREIN, LONGUEUR - CHANFREIN,
+          USB[0] - 1, USB[1] + 1]
     for (x0, x1), (y0, y1) in trous_dessus():
         xs += [x0, x1]
         ys += [y0, y1]
@@ -320,7 +325,8 @@ def murs_dessus():
     e = j + LEVRE_EPAISSEUR
     xs = [0, PAROI, LARGEUR - PAROI, LARGEUR, j, e, LARGEUR - j, LARGEUR - e, RJ12[0] - 1, RJ12[1] + 1,
           CHANFREIN, LARGEUR - CHANFREIN]
-    ys = [0, PAROI, LONGUEUR - PAROI, LONGUEUR, j, e, LONGUEUR - j, LONGUEUR - e, CHANFREIN, LONGUEUR - CHANFREIN]
+    ys = [0, PAROI, LONGUEUR - PAROI, LONGUEUR, j, e, LONGUEUR - j, LONGUEUR - e, CHANFREIN, LONGUEUR - CHANFREIN,
+          USB[0] - 1, USB[1] + 1]
     zs = [COUPE - LEVRE_HAUTEUR, COUPE, HAUTEUR - DESSUS, z_haut]
     return mailler(plein, xs, ys, zs, plans_chanfrein(bas=False, haut=True))
 
