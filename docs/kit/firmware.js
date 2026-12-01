@@ -270,8 +270,18 @@ void appuyer(uint8_t modificateur, uint8_t code) {
   delay(12);
 }
 
-void taperChiffre(uint8_t d) { appuyer(CODE_CHIFFRE[d][0], CODE_CHIFFRE[d][1]); }
-void taperSeparateur() { appuyer(CODE_SEPARATEUR[0], CODE_SEPARATEUR[1]); }
+${o.disposition === 'pave' ? `// Pavé numérique : il ne tape des chiffres que si le Verr Num est actif.
+// L'appareil indique l'état du Verr Num ; s'il est éteint, le pavé l'allume.
+volatile int8_t verrNum = -1;                      // -1 inconnu, 0 éteint, 1 allumé
+void evenementClavier(void *arg, esp_event_base_t base, int32_t id, void *donnees) {
+  if (base == ARDUINO_USB_HID_KEYBOARD_EVENTS && id == ARDUINO_USB_HID_KEYBOARD_LED_EVENT)
+    verrNum = ((arduino_usb_hid_keyboard_event_data_t *)donnees)->numlock ? 1 : 0;
+}
+void allumerVerrNum() {
+  if (verrNum == 0) { verrNum = -1; appuyer(0, 0x53); delay(30); }   // touche Verr Num
+}
+` : ''}void taperChiffre(uint8_t d) { ${o.disposition === 'pave' ? 'allumerVerrNum(); ' : ''}appuyer(CODE_CHIFFRE[d][0], CODE_CHIFFRE[d][1]); }
+void taperSeparateur() { ${o.disposition === 'pave' ? 'allumerVerrNum(); ' : ''}appuyer(CODE_SEPARATEUR[0], CODE_SEPARATEUR[1]); }
 
 ${generique ? lectureGenerique : lectureElicom}bool mesureFraiche() { return derniere.valide && millis() - derniere.quand < FRAICHEUR_MS; }
 
@@ -402,13 +412,13 @@ void setup() {
   Serial1.begin(VITESSE, FORMAT_SERIE, RX_A, -1); // réception seule : rien n'est envoyé à la balance
   Serial2.begin(VITESSE, FORMAT_SERIE, RX_B, -1);
   USB.productName("${nom}");
-  clavier.begin();
+${o.disposition === 'pave' ? '  clavier.onEvent(ARDUINO_USB_HID_KEYBOARD_LED_EVENT, evenementClavier);\n' : ''}  clavier.begin();
   USB.begin();
   clignoter(3);                                   // démarrage
 }
 
 void loop() {
-  lireBalance();
+${o.disposition === 'pave' ? '  allumerVerrNum();                               // dès que l\'appareil signale le Verr Num éteint\n' : ''}  lireBalance();
   scanner();
   automatisme();
   majLed();
