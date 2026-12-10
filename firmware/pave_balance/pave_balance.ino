@@ -1,6 +1,6 @@
 /*
   Pavé balance OTF : programme du XIAO ESP32-S3
-  Généré le 2026-12-01 par le générateur du kit (github.com/nicolasmieral-wq/balance-connectee-otf).
+  Généré le 2026-12-10 par le générateur du kit (github.com/nicolasmieral-wq/balance-connectee-otf).
 
   PROTOTYPE NON TESTÉ. Réservé aux essais : un lien automatique balance -> caisse
   doit être certifié pour la vente au poids. Ne pas utiliser pour vendre.
@@ -12,6 +12,7 @@
     après la pesée         : rien
     balance                : 9600 bauds, 8N1, entrée broches 4 et 5 (D7 et D8)
     trame                  : Elicom (octet d'état + "+000.245"), stable = 0x10, surcharge = 0x08
+    connexion              : automatique : USB si un appareil le reconnaît par le câble, sinon Bluetooth
     mode Auto              : désactivé
 
   Arduino IDE : carte "XIAO_ESP32S3" (paquet esp32 d'Espressif),
@@ -20,8 +21,48 @@
 #include "USB.h"
 #include "USBHIDKeyboard.h"
 #include "esp32-hal-tinyusb.h"   // usb_persist_restart : mode chargement sans le bouton B
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEHIDDevice.h>
+#include <BLESecurity.h>
 
 USBHIDKeyboard clavier;
+
+// ---------------- Connexion ----------------
+const bool AVEC_USB = true;
+const bool AVEC_BLE = true;
+volatile int8_t verrNumUsb = -1, verrNumBle = -1;   // Verr Num signalé par l'appareil : -1 inconnu, 0 éteint, 1 allumé
+volatile bool bleConnecte = false;
+enum Lien : uint8_t { AUCUN, LIEN_USB, LIEN_BLE };
+
+// Clavier Bluetooth (HID sur BLE) : mêmes rapports de 8 octets que le clavier USB.
+const uint8_t CARTE_HID[] = {
+  0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01,             // clavier, rapport n° 1
+  0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01, // modificateurs (8 bits)
+  0x75, 0x01, 0x95, 0x08, 0x81, 0x02,
+  0x95, 0x01, 0x75, 0x08, 0x81, 0x01,                         // octet réservé
+  0x95, 0x05, 0x75, 0x01, 0x05, 0x08, 0x19, 0x01, 0x29, 0x05, // voyants (Verr Num...) envoyés par l'appareil
+  0x91, 0x02, 0x95, 0x01, 0x75, 0x03, 0x91, 0x01,
+  0x95, 0x06, 0x75, 0x08, 0x15, 0x00, 0x25, 0x65,             // 6 touches
+  0x05, 0x07, 0x19, 0x00, 0x29, 0x65, 0x81, 0x00,
+  0xC0
+};
+BLEHIDDevice *hidBle = nullptr;
+BLECharacteristic *entreeBle = nullptr;
+
+class RappelsServeur : public BLEServerCallbacks {
+  void onConnect(BLEServer *serveur) { bleConnecte = true; }
+  void onDisconnect(BLEServer *serveur) {
+    bleConnecte = false;
+    verrNumBle = -1;
+    BLEDevice::startAdvertising();                // de nouveau visible pour se reconnecter
+  }
+};
+class RappelsVoyants : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *c) {
+    if (c->getLength() >= 1) verrNumBle = (c->getData()[0] & 0x01) ? 1 : 0;
+  }
+};
 
 // ---------------- Broches (circuit pave-balance v0.1) ----------------
 const uint8_t LIGNES[4]   = {D0, D1, D2, D3};     // rangées, de l'arrière vers l'avant
@@ -69,13 +110,27 @@ Lecteur lecteurA = {{0}, 0}, lecteurB = {{0}, 0};
 
 
 // ---------------- Envoi des touches ----------------
-void appuyer(uint8_t modificateur, uint8_t code) {
+// USB dès qu'un appareil a reconnu le pavé par le câble ; sinon Bluetooth s'il est connecté.
+Lien lienActif() {
+  if (AVEC_USB && (!AVEC_BLE || (bool)USB)) return LIEN_USB;
+  if (AVEC_BLE && bleConnecte) return LIEN_BLE;
+  return AUCUN;
+}
+
+void envoyerRapport(Lien lien, uint8_t modificateur, uint8_t code) {
   KeyReport r = {modificateur, 0, {code, 0, 0, 0, 0, 0}};
-  clavier.sendReport(&r);
-  delay(12);
-  KeyReport vide = {0, 0, {0, 0, 0, 0, 0, 0}};
-  clavier.sendReport(&vide);
-  delay(12);
+  if (lien == LIEN_USB) clavier.sendReport(&r);
+  else if (lien == LIEN_BLE && entreeBle) { entreeBle->setValue((uint8_t *)&r, sizeof(r)); entreeBle->notify(); }
+}
+
+void appuyer(uint8_t modificateur, uint8_t code) {
+  Lien lien = lienActif();
+  if (lien == AUCUN) return;                      // personne n'écoute : rien à taper
+  uint8_t attente = lien == LIEN_BLE ? 25 : 12;   // le Bluetooth envoie au rythme de sa liaison
+  envoyerRapport(lien, modificateur, code);
+  delay(attente);
+  envoyerRapport(lien, 0, 0);
+  delay(attente);
 }
 
 void taperChiffre(uint8_t d) { appuyer(CODE_CHIFFRE[d][0], CODE_CHIFFRE[d][1]); }
@@ -126,6 +181,7 @@ void clignoter(uint8_t fois) {
 void majLed() {
   bool allumee = mesureFraiche();
   if (modeAuto) allumee = (millis() / 500) % 2;  // clignote lentement en mode Auto
+  if (AVEC_BLE && lienActif() == AUCUN) allumee = millis() % 1000 < 60;   // éclair bref chaque seconde : en attente du Bluetooth
   digitalWrite(BROCHE_LED, allumee ? HIGH : LOW);
 }
 
@@ -228,6 +284,29 @@ bool toucheChargementMaintenue() {
   return appuye;
 }
 
+void demarrerBluetooth() {
+  BLEDevice::init("Pave balance");
+  BLESecurity *securite = new BLESecurity();
+  securite->setCapability(ESP_IO_CAP_NONE);        // association sans code, comme un clavier du commerce
+  securite->setAuthenticationMode(true, false, true);
+  BLEServer *serveur = BLEDevice::createServer();
+  serveur->setCallbacks(new RappelsServeur());
+  hidBle = new BLEHIDDevice(serveur);
+  hidBle->manufacturer()->setValue("Pave balance OTF");
+  hidBle->pnp(0x02, 0x303A, 0x8001, 0x0100);
+  hidBle->hidInfo(0x00, 0x01);
+  hidBle->reportMap((uint8_t *)CARTE_HID, sizeof(CARTE_HID));
+  entreeBle = hidBle->inputReport(1);
+  hidBle->outputReport(1)->setCallbacks(new RappelsVoyants());
+  hidBle->setBatteryLevel(100);
+  hidBle->startServices();
+  BLEAdvertising *annonce = BLEDevice::getAdvertising();
+  annonce->setAppearance(HID_KEYBOARD);
+  annonce->addServiceUUID(hidBle->hidService()->getUUID());
+  annonce->setScanResponse(true);
+  BLEDevice::startAdvertising();
+}
+
 void setup() {
   for (uint8_t r = 0; r < 4; r++) pinMode(LIGNES[r], INPUT);
   for (uint8_t c = 0; c < 4; c++) pinMode(COLONNES[c], INPUT_PULLUP);
@@ -242,6 +321,8 @@ void setup() {
   USB.productName("Pave balance");
   clavier.begin();
   USB.begin();
+  demarrerBluetooth();
+
   clignoter(3);                                   // démarrage
 }
 

@@ -19,6 +19,7 @@
     vitesse: 9600,
     auto: false,
     nom: 'Pave balance',
+    connexion: 'auto',          // usb | ble | auto (Bluetooth, et USB quand un appareil le reconnaît)
     test: false,                // test des touches : chaque touche tape « rangée colonne »
     // Mode expert : réglages de la balance
     format: 'elicom',           // elicom | generique
@@ -80,6 +81,10 @@
     var apres = { rien: 0, ent: 1, tab: 2 }[o.apres];
     var nom = String(o.nom || 'Pave balance').replace(/[^\x20-\x7E]/g, '').replace(/["\\]/g, '').slice(0, 30) || 'Pave balance';
     var date = new Date().toISOString().slice(0, 10);
+    var cx = ['usb', 'ble', 'auto'].indexOf(o.connexion) >= 0 ? o.connexion : 'auto';
+    var avecBle = cx !== 'usb', avecUsb = cx !== 'ble';
+    var nomsCx = { usb: 'USB seulement', ble: 'Bluetooth seulement (la prise USB ne sert qu\'à l\'alimenter)',
+      auto: 'automatique : USB si un appareil le reconnaît par le câble, sinon Bluetooth' };
     var generique = o.format === 'generique';
     var serie = SERIES.indexOf(o.serie) >= 0 ? o.serie : '8N1';
     var vitesse = borne(o.vitesse, 300, 115200, 9600);
@@ -212,6 +217,7 @@ ${generique
     après la pesée         : ${{ rien: 'rien', ent: 'touche Entrée', tab: 'touche Tabulation' }[o.apres]}
     balance                : ${vitesse} bauds, ${serie}, entrée ${entree}
     trame                  : ${descBalance}
+    connexion              : ${nomsCx[cx]}
     mode Auto              : ${o.auto ? 'autorisé (essai)' : 'désactivé'}${o.test ? '\n    TEST DES TOUCHES       : chaque touche tape son numéro de rangée puis de colonne (11 à 44)' : ''}
 
   Arduino IDE : carte "XIAO_ESP32S3" (paquet esp32 d'Espressif),
@@ -220,9 +226,49 @@ ${generique
 #include "USB.h"
 #include "USBHIDKeyboard.h"
 #include "esp32-hal-tinyusb.h"   // usb_persist_restart : mode chargement sans le bouton B
-
+${avecBle ? `#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEHIDDevice.h>
+#include <BLESecurity.h>
+` : ''}
 USBHIDKeyboard clavier;
 
+// ---------------- Connexion ----------------
+const bool AVEC_USB = ${avecUsb ? 'true' : 'false'};
+const bool AVEC_BLE = ${avecBle ? 'true' : 'false'};
+volatile int8_t verrNumUsb = -1, verrNumBle = -1;   // Verr Num signalé par l'appareil : -1 inconnu, 0 éteint, 1 allumé
+volatile bool bleConnecte = false;
+enum Lien : uint8_t { AUCUN, LIEN_USB, LIEN_BLE };
+${avecBle ? `
+// Clavier Bluetooth (HID sur BLE) : mêmes rapports de 8 octets que le clavier USB.
+const uint8_t CARTE_HID[] = {
+  0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0x85, 0x01,             // clavier, rapport n° 1
+  0x05, 0x07, 0x19, 0xE0, 0x29, 0xE7, 0x15, 0x00, 0x25, 0x01, // modificateurs (8 bits)
+  0x75, 0x01, 0x95, 0x08, 0x81, 0x02,
+  0x95, 0x01, 0x75, 0x08, 0x81, 0x01,                         // octet réservé
+  0x95, 0x05, 0x75, 0x01, 0x05, 0x08, 0x19, 0x01, 0x29, 0x05, // voyants (Verr Num...) envoyés par l'appareil
+  0x91, 0x02, 0x95, 0x01, 0x75, 0x03, 0x91, 0x01,
+  0x95, 0x06, 0x75, 0x08, 0x15, 0x00, 0x25, 0x65,             // 6 touches
+  0x05, 0x07, 0x19, 0x00, 0x29, 0x65, 0x81, 0x00,
+  0xC0
+};
+BLEHIDDevice *hidBle = nullptr;
+BLECharacteristic *entreeBle = nullptr;
+
+class RappelsServeur : public BLEServerCallbacks {
+  void onConnect(BLEServer *serveur) { bleConnecte = true; }
+  void onDisconnect(BLEServer *serveur) {
+    bleConnecte = false;
+    verrNumBle = -1;
+    BLEDevice::startAdvertising();                // de nouveau visible pour se reconnecter
+  }
+};
+class RappelsVoyants : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic *c) {
+    if (c->getLength() >= 1) verrNumBle = (c->getData()[0] & 0x01) ? 1 : 0;
+  }
+};
+` : ''}
 // ---------------- Broches (circuit pave-balance v0.1) ----------------
 const uint8_t LIGNES[4]   = {D0, D1, D2, D3};     // rangées, de l'arrière vers l'avant
 const uint8_t COLONNES[4] = {D4, D5, D6, D10};    // colonnes, de gauche à droite
@@ -261,24 +307,38 @@ ${lignes}
 ${mesure}
 
 // ---------------- Envoi des touches ----------------
-void appuyer(uint8_t modificateur, uint8_t code) {
+// USB dès qu'un appareil a reconnu le pavé par le câble ; sinon Bluetooth s'il est connecté.
+Lien lienActif() {
+  if (AVEC_USB && (!AVEC_BLE || (bool)USB)) return LIEN_USB;
+  if (AVEC_BLE && bleConnecte) return LIEN_BLE;
+  return AUCUN;
+}
+
+void envoyerRapport(Lien lien, uint8_t modificateur, uint8_t code) {
   KeyReport r = {modificateur, 0, {code, 0, 0, 0, 0, 0}};
-  clavier.sendReport(&r);
-  delay(12);
-  KeyReport vide = {0, 0, {0, 0, 0, 0, 0, 0}};
-  clavier.sendReport(&vide);
-  delay(12);
+  if (lien == LIEN_USB) clavier.sendReport(&r);
+${avecBle ? '  else if (lien == LIEN_BLE && entreeBle) { entreeBle->setValue((uint8_t *)&r, sizeof(r)); entreeBle->notify(); }\n' : ''}}
+
+void appuyer(uint8_t modificateur, uint8_t code) {
+  Lien lien = lienActif();
+  if (lien == AUCUN) return;                      // personne n'écoute : rien à taper
+  uint8_t attente = lien == LIEN_BLE ? 25 : 12;   // le Bluetooth envoie au rythme de sa liaison
+  envoyerRapport(lien, modificateur, code);
+  delay(attente);
+  envoyerRapport(lien, 0, 0);
+  delay(attente);
 }
 
 ${o.disposition === 'pave' ? `// Pavé numérique : il ne tape des chiffres que si le Verr Num est actif.
 // L'appareil indique l'état du Verr Num ; s'il est éteint, le pavé l'allume.
-volatile int8_t verrNum = -1;                      // -1 inconnu, 0 éteint, 1 allumé
 void evenementClavier(void *arg, esp_event_base_t base, int32_t id, void *donnees) {
   if (base == ARDUINO_USB_HID_KEYBOARD_EVENTS && id == ARDUINO_USB_HID_KEYBOARD_LED_EVENT)
-    verrNum = ((arduino_usb_hid_keyboard_event_data_t *)donnees)->numlock ? 1 : 0;
+    verrNumUsb = ((arduino_usb_hid_keyboard_event_data_t *)donnees)->numlock ? 1 : 0;
 }
 void allumerVerrNum() {
-  if (verrNum == 0) { verrNum = -1; appuyer(0, 0x53); delay(30); }   // touche Verr Num
+  Lien lien = lienActif();
+  volatile int8_t &etat = lien == LIEN_BLE ? verrNumBle : verrNumUsb;
+  if (lien != AUCUN && etat == 0) { etat = -1; appuyer(0, 0x53); delay(30); }   // touche Verr Num
 }
 ` : ''}void taperChiffre(uint8_t d) { ${o.disposition === 'pave' ? 'allumerVerrNum(); ' : ''}appuyer(CODE_CHIFFRE[d][0], CODE_CHIFFRE[d][1]); }
 void taperSeparateur() { ${o.disposition === 'pave' ? 'allumerVerrNum(); ' : ''}appuyer(CODE_SEPARATEUR[0], CODE_SEPARATEUR[1]); }
@@ -298,6 +358,7 @@ void clignoter(uint8_t fois) {
 void majLed() {
   bool allumee = mesureFraiche();
   if (modeAuto) allumee = (millis() / 500) % 2;  // clignote lentement en mode Auto
+  if (AVEC_BLE && lienActif() == AUCUN) allumee = millis() % 1000 < 60;   // éclair bref chaque seconde : en attente du Bluetooth
   digitalWrite(BROCHE_LED, allumee ? HIGH : LOW);
 }
 
@@ -400,7 +461,30 @@ bool toucheChargementMaintenue() {
   return appuye;
 }
 
-void setup() {
+${avecBle ? `void demarrerBluetooth() {
+  BLEDevice::init("${nom}");
+  BLESecurity *securite = new BLESecurity();
+  securite->setCapability(ESP_IO_CAP_NONE);        // association sans code, comme un clavier du commerce
+  securite->setAuthenticationMode(true, false, true);
+  BLEServer *serveur = BLEDevice::createServer();
+  serveur->setCallbacks(new RappelsServeur());
+  hidBle = new BLEHIDDevice(serveur);
+  hidBle->manufacturer()->setValue("Pave balance OTF");
+  hidBle->pnp(0x02, 0x303A, 0x8001, 0x0100);
+  hidBle->hidInfo(0x00, 0x01);
+  hidBle->reportMap((uint8_t *)CARTE_HID, sizeof(CARTE_HID));
+  entreeBle = hidBle->inputReport(1);
+  hidBle->outputReport(1)->setCallbacks(new RappelsVoyants());
+  hidBle->setBatteryLevel(100);
+  hidBle->startServices();
+  BLEAdvertising *annonce = BLEDevice::getAdvertising();
+  annonce->setAppearance(HID_KEYBOARD);
+  annonce->addServiceUUID(hidBle->hidService()->getUUID());
+  annonce->setScanResponse(true);
+  BLEDevice::startAdvertising();
+}
+
+` : ''}void setup() {
   for (uint8_t r = 0; r < 4; r++) pinMode(LIGNES[r], INPUT);
   for (uint8_t c = 0; c < 4; c++) pinMode(COLONNES[c], INPUT_PULLUP);
   pinMode(BROCHE_LED, OUTPUT);
@@ -411,9 +495,11 @@ void setup() {
   }
   Serial1.begin(VITESSE, FORMAT_SERIE, RX_A, -1); // réception seule : rien n'est envoyé à la balance
   Serial2.begin(VITESSE, FORMAT_SERIE, RX_B, -1);
-  USB.productName("${nom}");
+${avecUsb ? `  USB.productName("${nom}");
 ${o.disposition === 'pave' ? '  clavier.onEvent(ARDUINO_USB_HID_KEYBOARD_LED_EVENT, evenementClavier);\n' : ''}  clavier.begin();
   USB.begin();
+` : ''}${avecBle ? `  demarrerBluetooth();
+` : ''}
   clignoter(3);                                   // démarrage
 }
 

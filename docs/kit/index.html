@@ -170,6 +170,14 @@ html{scroll-behavior:smooth}
     <p>Choisis les réglages, vérifie la disposition des touches, puis télécharge le programme. Il s'ouvre dans Arduino IDE (étape H).</p>
     <div class="gen">
       <form class="panneau" id="formulaire" autocomplete="off">
+        <label class="champ"><span>Connexion</span>
+          <select id="connexion">
+            <option value="auto" selected>Automatique : Bluetooth, et USB quand le câble est reconnu</option>
+            <option value="ble">Bluetooth seulement (le câble ne sert qu'à alimenter)</option>
+            <option value="usb">USB seulement</option>
+          </select>
+          <small>En automatique, le pavé tape par le câble dès qu'un appareil le reconnaît comme clavier USB, sinon en Bluetooth. Alimenté par un chargeur ou une batterie externe, il est donc en Bluetooth.</small>
+        </label>
         <label class="champ"><span>Clavier de la tablette</span>
           <select id="disposition">
             <option value="azerty" selected>AZERTY (France)</option>
@@ -366,7 +374,9 @@ html{scroll-behavior:smooth}
 
       <article class="phase"><header><span class="lettre">I</span><h3>Tester sans balance</h3></header>
         <ol class="etapes">
-          <li><div><p>Branche le pavé sur la tablette (câble USB-C, ou adaptateur OTG). Ouvre une application de notes.</p></div></li>
+          <li><div><p><b>En Bluetooth</b> (connexion « automatique » ou « Bluetooth ») : alimente le pavé avec un chargeur de téléphone ou une batterie externe. La LED fait un éclair bref chaque seconde : il attend une tablette. Sur la tablette ou le téléphone, ouvre les réglages Bluetooth et choisis « Pave balance » (ou le nom donné dans le générateur). Aucun code à taper. La LED s'arrête de clignoter une fois connecté ; ensuite, le pavé se reconnecte tout seul à chaque allumage.</p><p class="verif">Il ne se reconnecte plus après un changement de programme ? Dans les réglages Bluetooth de la tablette, « oublier » le pavé, puis l'associer de nouveau.</p></div></li>
+          <li><div><p><b>En USB</b> : branche le pavé sur la tablette (câble USB-C, ou adaptateur OTG). Certains téléphones n'alimentent pas les accessoires USB : dans ce cas, passe en Bluetooth.</p></div></li>
+          <li><div><p>Ouvre une application de notes.</p></div></li>
           <li><div><p>Appuie sur chaque touche : 0 à 9, 00, la virgule, Effacer, Entrée.</p><p class="verif">Si tu obtiens &amp; é " ' au lieu de 1 2 3 4 : change « Clavier de la tablette » dans le générateur et recharge le programme. Sur Android, la langue du clavier physique se règle dans les Paramètres, rubrique clavier physique (Samsung : Gestion globale → Clavier physique).</p></div></li>
           <li><div><p>Une touche qui ne répond pas : regarde ses 4 soudures et les soudures du XIAO.</p></div></li>
         </ol></article>
@@ -424,6 +434,8 @@ html{scroll-behavior:smooth}
         <tr><td>Les chiffres sortent en &amp; é " '</td><td>Langue du clavier différente.</td><td>Changer « Clavier de la tablette » et recharger (étape I).</td></tr>
         <tr><td>Toute une rangée ou colonne de touches muette</td><td>Soudure de la broche du XIAO qui la commande. Rangées 1 à 4 (de l'arrière vers l'avant) : D0 à D3, broches 1 à 4 de J2. Colonnes 1 à 3 (de gauche à droite) : D4 à D6, broches 5 à 7 de J2. Colonne 4 : D10, broche 4 de J3.</td><td>Programme de test des touches (étape F10). Au multimètre, en mode bip : la broche du XIAO doit biper avec une patte de chaque bouton de sa rangée ou de sa colonne. Ressouder, ou ajouter de l'étain par-dessous le circuit.</td></tr>
         <tr><td>Une touche tape deux numéros, ou plusieurs touches tapent la même chose</td><td>Goutte d'étain entre deux broches voisines du XIAO ou entre deux pattes de boutons.</td><td>Retirer l'étain en trop avec de la tresse à dessouder ou une pompe.</td></tr>
+        <tr><td>Éclair bref chaque seconde</td><td>Bluetooth en attente : aucune tablette connectée.</td><td>Associer le pavé dans les réglages Bluetooth de la tablette (étape I). S'il était déjà associé avant un changement de programme : l'oublier puis l'associer de nouveau.</td></tr>
+        <tr><td>Rien ne s'allume sur le téléphone en USB (même pas les 3 éclairs)</td><td>Le téléphone n'alimente pas les accessoires USB (constaté sur un Galaxy A14).</td><td>Passer en Bluetooth, pavé alimenté par un chargeur ou une batterie externe.</td></tr>
         <tr><td>Rien ne s'écrit</td><td>Champ non sélectionné, ou programme chargé sans « USB-OTG (TinyUSB) ».</td><td>Toucher le champ. Vérifier le réglage USB Mode (étape G) et recharger.</td></tr>
         <tr><td>Arduino ne trouve pas le XIAO, ou « Cannot configure port »</td><td>Le programme occupe la prise USB : le XIAO est un clavier, plus un port série.</td><td>Débrancher, maintenir la touche en haut à gauche, rebrancher (LED fixe), choisir le nouveau port, téléverser. Programme plus ancien que le 1er décembre 2026 : méthode du bouton <kbd>B</kbd> (étape H).</td></tr>
       </tbody>
@@ -458,7 +470,7 @@ html{scroll-behavior:smooth}
       ordre.forEach(function(k){var o=document.createElement('option');o.value=k;o.textContent=F.ACTIONS[k].replace('Chiffre ','').replace('Virgule (séparateur)','Virgule').replace('Double zéro','00').replace('Auto (essai)','Auto');if(k===t)o.selected=true;s.appendChild(o)});
       s.onchange=function(){touches[r][c]=s.value;maj()};p.appendChild(s)})})}
 
-  function options(){return{touches:touches,disposition:$('disposition').value,separateur:$('separateur').value,unite:$('unite').value,apres:$('apres').value,vitesse:parseInt($('vitesse').value,10),auto:$('auto').checked,nom:$('nom').value,test:$('test').checked,
+  function options(){return{touches:touches,disposition:$('disposition').value,separateur:$('separateur').value,unite:$('unite').value,apres:$('apres').value,vitesse:parseInt($('vitesse').value,10),auto:$('auto').checked,nom:$('nom').value,test:$('test').checked,connexion:$('connexion').value,
     format:$('format').value,serie:$('serie').value,entree:$('entree').value,
     bitStable:parseInt($('bit-stable').value,16),bitSurcharge:parseInt($('bit-surcharge').value,16),
     uniteTrame:$('unite-trame').value,stabilite:$('stabilite').value,repetitions:$('repetitions').value,
@@ -470,7 +482,7 @@ html{scroll-behavior:smooth}
     var peser=touches.some(function(r){return r.indexOf('peser')>=0});
     $('etat').textContent=peser?'Programme prêt : '+code.split('\n').length+' lignes.':'Attention : aucune touche Peser dans la disposition.';
   }
-  ['disposition','separateur','unite','apres','vitesse','auto','nom','test'].forEach(function(id){$(id).addEventListener(id==='nom'?'input':'change',maj)});
+  ['connexion','disposition','separateur','unite','apres','vitesse','auto','nom','test'].forEach(function(id){$(id).addEventListener(id==='nom'?'input':'change',maj)});
   function majExpert(){var g=$('format').value==='generique';$('reglages-elicom').hidden=g;$('reglages-generique').hidden=!g;
     var t=$('stabilite').value==='texte';$('champ-repetitions').hidden=t;$('champ-texte-stable').hidden=!t}
   $('expert').addEventListener('input',function(){majExpert();maj()});

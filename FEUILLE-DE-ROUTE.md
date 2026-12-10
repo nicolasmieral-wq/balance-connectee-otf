@@ -21,9 +21,9 @@ Rappel valable pour toutes les versions : une balance qui transmet son poids à 
 But : un pavé autonome, sans câble sur le stand, qui peut aussi recharger la tablette.
 
 **Bluetooth + USB automatique (programme seulement)**
-- [ ] Le pavé se présente en clavier Bluetooth (BLE HID) sous le nom choisi dans le générateur.
-- [ ] Quand la tablette le reconnaît par le câble USB, il passe en clavier USB. Une fois débranché, il repasse en Bluetooth.
-- [ ] Ajouter au générateur un réglage « Connexion » : USB seulement / Bluetooth seulement / automatique.
+- [x] Le pavé se présente en clavier Bluetooth (BLE HID) sous le nom choisi dans le générateur. *Écrit le 10 déc. 2026, compile, pas encore essayé sur le pavé.*
+- [x] Quand la tablette le reconnaît par le câble USB, il passe en clavier USB. Une fois débranché, il repasse en Bluetooth.
+- [x] Ajouter au générateur un réglage « Connexion » : USB seulement / Bluetooth seulement / automatique.
 - [ ] Signaux de la LED : clignotement lent pendant que le Bluetooth attend la tablette, lumière fixe une fois connecté.
 - [ ] Tester l'association et la reconnexion automatique sur Android et sur iPad. Le Bluetooth évite l'adaptateur Lightning.
 
