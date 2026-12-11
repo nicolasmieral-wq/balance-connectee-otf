@@ -369,7 +369,7 @@ void taperPoids(long g) {
     for (char *p = b; *p; p++) taperChiffre(*p - '0');
   } else {
     long diviseur = DECIMALES == 3 ? 1 : 10;
-    long valeur = (g + diviseur / 2) / diviseur;  // arrondi (2 décimales : au centième de kg)
+    long valeur = g / diviseur;                   // 2 décimales : tronqué aux 10 g inférieurs (jamais plus que le poids pesé)
     long entier = valeur / (DECIMALES == 3 ? 1000 : 100);
     long reste = valeur % (DECIMALES == 3 ? 1000 : 100);
     char b[12]; snprintf(b, sizeof(b), "%ld", entier);
