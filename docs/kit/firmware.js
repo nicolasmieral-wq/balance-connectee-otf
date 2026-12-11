@@ -322,7 +322,7 @@ ${avecBle ? '  else if (lien == LIEN_BLE && entreeBle) { entreeBle->setValue((ui
 void appuyer(uint8_t modificateur, uint8_t code) {
   Lien lien = lienActif();
   if (lien == AUCUN) return;                      // personne n'écoute : rien à taper
-  uint8_t attente = lien == LIEN_BLE ? 25 : 12;   // le Bluetooth envoie au rythme de sa liaison
+  uint8_t attente = lien == LIEN_BLE ? 45 : 12;   // Bluetooth : frappe ralentie, des touches se perdaient à 25 ms
   envoyerRapport(lien, modificateur, code);
   delay(attente);
   envoyerRapport(lien, 0, 0);
