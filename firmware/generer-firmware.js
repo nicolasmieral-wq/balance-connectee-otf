@@ -413,12 +413,20 @@ void automatisme() {
 bool etat[4][4], brut[4][4];
 uint32_t change[4][4];
 
+// Touche séparateur : le séparateur n'est envoyé qu'avec le chiffre suivant.
+// Certains champs numériques (caisse Ouvretaferme) effacent un point ou une
+// virgule laissé seul en fin de saisie ; suivi aussitôt d'un chiffre, il reste.
+bool separateurEnAttente = false;
+
 void action(const Touche &t) {
+  if (separateurEnAttente && (t.action == CHIFFRE || t.action == DOUBLE_ZERO)) taperSeparateur();
+  bool attente = separateurEnAttente;
+  separateurEnAttente = false;
   switch (t.action) {
     case CHIFFRE:     taperChiffre(t.valeur); break;
     case DOUBLE_ZERO: taperChiffre(0); taperChiffre(0); break;
-    case SEPARATEUR:  taperSeparateur(); break;
-    case EFFACER:     appuyer(0, CODE_EFFACER); break;
+    case SEPARATEUR:  separateurEnAttente = true; break;
+    case EFFACER:     if (!attente) appuyer(0, CODE_EFFACER); break;   // annule d'abord un séparateur en attente
     case ENTREE:      appuyer(0, CODE_ENTREE); break;
     case TAB:         appuyer(0, CODE_TAB); break;
     case PESER: { long g; if (peser(g)) { taperPoids(g); dernierTape = g; } break; }
