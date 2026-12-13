@@ -22,7 +22,7 @@ Un pavé numérique 16 touches qui se branche en USB-C sur un iPad ou un télép
 | `rendu_iso.py` | Dessine les vues 3D |
 | `schema-pave.svg` / `.png` | Schéma de câblage |
 
-Boîtier extérieur 70 × 92 × 28 mm, chanfreins de 2 mm sur les arêtes extérieures. Les deux maillages sont vérifiés fermés par le script.
+Boîtier extérieur 70 × 92 × 29 mm, chanfreins de 2 mm sur les arêtes extérieures. Les deux maillages sont vérifiés fermés par le script.
 
 Pour modifier une cote : changer la valeur dans `generer_boitier.py`, puis `python3 generer_boitier.py`. Aucune bibliothèque à installer.
 

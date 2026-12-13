@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 # ---------- Dimensions (à ajuster après mesure des composants) ----------
-LARGEUR, LONGUEUR, HAUTEUR = 70.0, 92.0, 28.0   # x, y, z extérieurs
+LARGEUR, LONGUEUR, HAUTEUR = 70.0, 92.0, 29.0   # x, y, z extérieurs (29 : +1 mm, le MAX3232 sur support touchait)
 PAROI, FOND, DESSUS = 2.0, 2.0, 2.0
 CHANFREIN = 2.0
 COUPE = 18.0                  # hauteur du joint entre base et couvercle
@@ -251,7 +251,7 @@ def centres_trous():
             yield x_depart + i * PAS_TOUCHE + TROU_TOUCHE / 2, GRILLE_Y0 + k * PAS_TOUCHE + TROU_TOUCHE / 2
 
 
-def plaque_ronde(diam, diam_led, segments=72):
+def plaque_ronde(diam, diam_led, segments=72, creux=None):
     """Dessus du couvercle (z de HAUTEUR - DESSUS à HAUTEUR), chanfreiné, percé de trous ronds.
     Coque fermée indépendante ; elle chevauche les parois, ce que les trancheurs fusionnent."""
     import numpy as np
@@ -259,6 +259,22 @@ def plaque_ronde(diam, diam_led, segments=72):
     X, Y, c, H = LARGEUR, LONGUEUR, CHANFREIN, HAUTEUR
     zb, zh = H - DESSUS, H
     trous = [(cx, cy, diam / 2) for cx, cy in centres_trous()] + [(LED[0], LED[1], diam_led / 2)]
+    rx0, rx1, ry0, ry1, rprof = creux if creux else (0, 0, 0, 0, 0)
+    zp = zb + rprof
+
+    def dans_creux(x, y, m=0.0):
+        return bool(creux) and rx0 - m < x < rx1 + m and ry0 - m < y < ry1 + m
+
+    bord_creux = []
+    if creux:
+        for xa in np.linspace(rx0, rx1, int((rx1 - rx0) / 0.5) + 1)[:-1]:
+            bord_creux.append((float(xa), ry0))
+        for ya in np.linspace(ry0, ry1, int((ry1 - ry0) / 0.5) + 1)[:-1]:
+            bord_creux.append((rx1, float(ya)))
+        for xa in np.linspace(rx1, rx0, int((rx1 - rx0) / 0.5) + 1)[:-1]:
+            bord_creux.append((float(xa), ry1))
+        for ya in np.linspace(ry1, ry0, int((ry1 - ry0) / 0.5) + 1)[:-1]:
+            bord_creux.append((rx0, float(ya)))
 
     def anneau(cx, cy, r, n):
         return [(cx + r * math.cos(2 * math.pi * (k + .5) / n), cy + r * math.sin(2 * math.pi * (k + .5) / n))
@@ -280,16 +296,23 @@ def plaque_ronde(diam, diam_led, segments=72):
     def loin_des_trous(x, y, m):
         return all(math.hypot(x - cx, y - cy) > r + m for cx, cy, r in trous)
 
-    def triangule(contour, interieur):
-        pts = list(contour) + [p for poly in polys for p in poly]
+    def triangule(contour, interieur, avec_creux=False):
+        pts = list(contour) + [p for poly in polys for p in poly] + list(bord_creux)
         for x in np.arange(c + 1.5, X - c - 1.0, 1.6):
             for y in np.arange(c + 1.5, Y - c - 1.0, 1.6):
-                if loin_des_trous(x, y, 1.0):
+                if loin_des_trous(x, y, 1.0) and not dans_creux(x, y, 0.4) and \
+                        (not creux or not dans_creux(x, y, 0.4)):
                     pts.append((float(x), float(y)))
+        if avec_creux:          # plafond du creux : points de grille à l'intérieur
+            pts = [p for p in pts if not dans_creux(p[0], p[1], -1e-9) or p in bord_creux]
         tri = Delaunay(np.array(pts))
         res = []
         for a, b, d in tri.simplices:
             g = ((pts[a][0] + pts[b][0] + pts[d][0]) / 3, (pts[a][1] + pts[b][1] + pts[d][1]) / 3)
+            if avec_creux is None and not dans_creux(*g):
+                continue
+            if avec_creux is True and dans_creux(*g):
+                continue
             if interieur(*g) and loin_des_trous(g[0], g[1], -0.02) and \
                     not any(math.hypot(g[0] - cx, g[1] - cy) < r * math.cos(math.pi / (segments if r > 3 else 24)) - 1e-6
                             for cx, cy, r in trous):
@@ -310,8 +333,17 @@ def plaque_ronde(diam, diam_led, segments=72):
         x + (Y - y) >= c and (X - x) + (Y - y) >= c
     for a, b, d in triangule(haut, dedans_haut):
         ajouter(((a[0], a[1], zh), (b[0], b[1], zh), (d[0], d[1], zh)), (0, 0, 1))
-    for a, b, d in triangule(bas, dedans_bas):
+    for a, b, d in triangule(bas, dedans_bas, avec_creux=True if creux else False):
         ajouter(((a[0], a[1], zb), (b[0], b[1], zb), (d[0], d[1], zb)), (0, 0, -1))
+    if creux:
+        for a, b, d in triangule(bas, dedans_bas, avec_creux=None):     # plafond du creux
+            ajouter(((a[0], a[1], zp), (b[0], b[1], zp), (d[0], d[1], zp)), (0, 0, -1))
+        for k in range(len(bord_creux)):                                # parois du creux
+            p, q = bord_creux[k], bord_creux[(k + 1) % len(bord_creux)]
+            mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+            nrm = ((rx0 + rx1) / 2 - mx, (ry0 + ry1) / 2 - my, 0)
+            ajouter(((p[0], p[1], zb), (q[0], q[1], zb), (q[0], q[1], zp)), nrm)
+            ajouter(((p[0], p[1], zb), (q[0], q[1], zp), (p[0], p[1], zp)), nrm)
     # parois des trous (normale vers le centre du trou)
     for (cx, cy, r), poly in zip(trous, polys):
         for k in range(len(poly)):
@@ -361,6 +393,9 @@ def murs_dessus():
     return mailler(plein, xs, ys, zs, plans_chanfrein(bas=False, haut=True))
 
 
+# Creux sous le couvercle rond, au-dessus du MAX3232 sur son support (x0, x1, y0, y1, profondeur)
+CREUX_MAX = (23.5, 45.8, 76.8, 88.0, 1.2)
+
 DIAM_ROND = 13.2       # diamètre des trous ronds : capuchon de 12 mm + 1,2 mm (12,6 frottait à l'essai)
 
 
@@ -382,7 +417,7 @@ if __name__ == '__main__':
         ecrire_stl(sortie / (nom + '.stl'), tri, nom)
         print(nom, len(tri), 'triangles', 'fermé' if verifier(tri) else 'NON FERMÉ')
     # Variante pour capuchons ronds : deux coques fermées dans le même fichier
-    murs, plaque = murs_dessus(), plaque_ronde(DIAM_ROND, LED[2])
+    murs, plaque = murs_dessus(), plaque_ronde(DIAM_ROND, LED[2], creux=CREUX_MAX)
     ecrire_stl(sortie / 'boitier-dessus-rond.stl', murs + plaque, 'boitier-dessus-rond')
     print('boitier-dessus-rond', len(murs) + len(plaque), 'triangles,',
           'parois', 'fermées' if verifier(murs) else 'NON FERMÉES', '/ plaque', 'fermée' if verifier(plaque) else 'NON FERMÉE')
