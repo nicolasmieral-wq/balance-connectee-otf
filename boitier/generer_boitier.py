@@ -33,6 +33,11 @@ RJ12 = (25.0, 45.0, 3.0, COUPE)             # encoche du bord avant, ouverte ver
 PLOTS = ((6.7, 6.7), (63.3, 6.7), (6.7, 85.3), (63.3, 85.3))   # sous les trous M2,5 du circuit
 PLOT_COTE, PLOT_TROU, PLOT_HAUT = 5.0, 2.2, 17.0               # le circuit repose à z = 17
 
+# Clips : bossettes sur la lèvre du couvercle, rainures dans les parois gauche et droite de la base.
+CLIP_Y = ((20.0, 30.0), (70.0, 80.0))       # longueur de chaque clip (hors ouverture USB)
+CLIP_SAILLIE, CLIP_Z = 0.45, (15.2, 16.2)   # la bossette dépasse de 0,45 mm de la lèvre
+RAINURE_PROF, RAINURE_JEU = 0.7, 0.3        # rainure 0,7 mm dans la paroi de 2 mm, un peu plus grande que la bossette
+
 
 def dans(v, a, b):
     return a < v < b
@@ -48,6 +53,8 @@ def plein_base(x, y, z):
                         dans(y, cy - PLOT_TROU / 2, cy + PLOT_TROU / 2) and z > FOND)
     if dans(x, PAROI, LARGEUR - PAROI) and dans(y, PAROI, LONGUEUR - PAROI) and z > FOND:
         return False                                          # cavité
+    if rainure(x, y, z):
+        return False
     if y < PAROI and dans(x, RJ12[0], RJ12[1]) and dans(z, RJ12[2], RJ12[3]):
         return False
     if x < PAROI and dans(y, USB[0], USB[1]) and dans(z, USB[2], USB[3]):
@@ -55,8 +62,25 @@ def plein_base(x, y, z):
     return True
 
 
+def rainure(x, y, z):
+    if not dans(z, CLIP_Z[0] - RAINURE_JEU, CLIP_Z[1] + RAINURE_JEU):
+        return False
+    if not any(dans(y, a - RAINURE_JEU, b + RAINURE_JEU) for a, b in CLIP_Y):
+        return False
+    return dans(x, PAROI - RAINURE_PROF, PAROI) or dans(x, LARGEUR - PAROI, LARGEUR - PAROI + RAINURE_PROF)
+
+
+def bossette(x, y, z):
+    j = PAROI + LEVRE_JEU
+    if not dans(z, *CLIP_Z) or not any(dans(y, a, b) for a, b in CLIP_Y):
+        return False
+    return dans(x, j - CLIP_SAILLIE, j) or dans(x, LARGEUR - j, LARGEUR - j + CLIP_SAILLIE)
+
+
 def plein_dessus(x, y, z):
     j = PAROI + LEVRE_JEU
+    if bossette(x, y, z):
+        return True
     if dans(z, COUPE - LEVRE_HAUTEUR, COUPE):                  # lèvre qui entre dans la base
         dans_levre = dans(x, j, LARGEUR - j) and dans(y, j, LONGUEUR - j)
         creux = dans(x, j + LEVRE_EPAISSEUR, LARGEUR - j - LEVRE_EPAISSEUR) and \
@@ -193,7 +217,9 @@ def ecrire_stl(chemin, triangles, nom):
 def base():
     xs = [0, PAROI, LARGEUR - PAROI, LARGEUR, *RJ12[:2], CHANFREIN, LARGEUR - CHANFREIN]
     ys = [0, PAROI, LONGUEUR - PAROI, LONGUEUR, *USB[:2], CHANFREIN, LONGUEUR - CHANFREIN]
-    zs = [0, FOND, COUPE, *USB[2:], RJ12[2], CHANFREIN, PLOT_HAUT]
+    zs = [0, FOND, COUPE, *USB[2:], RJ12[2], CHANFREIN, PLOT_HAUT, CLIP_Z[0] - RAINURE_JEU, CLIP_Z[1] + RAINURE_JEU]
+    xs += [PAROI - RAINURE_PROF, LARGEUR - PAROI + RAINURE_PROF]
+    ys += [v for a, b in CLIP_Y for v in (a - RAINURE_JEU, b + RAINURE_JEU)]
     for cx, cy in PLOTS:
         xs += [cx - PLOT_COTE / 2, cx + PLOT_COTE / 2, cx - PLOT_TROU / 2, cx + PLOT_TROU / 2]
         ys += [cy - PLOT_COTE / 2, cy + PLOT_COTE / 2, cy - PLOT_TROU / 2, cy + PLOT_TROU / 2]
@@ -210,7 +236,9 @@ def dessus():
     for (x0, x1), (y0, y1) in trous_dessus():
         xs += [x0, x1]
         ys += [y0, y1]
-    zs = [COUPE - LEVRE_HAUTEUR, COUPE, HAUTEUR - DESSUS, HAUTEUR, HAUTEUR - CHANFREIN]
+    zs = [COUPE - LEVRE_HAUTEUR, COUPE, HAUTEUR - DESSUS, HAUTEUR, HAUTEUR - CHANFREIN, *CLIP_Z]
+    xs += [PAROI + LEVRE_JEU - CLIP_SAILLIE, LARGEUR - PAROI - LEVRE_JEU + CLIP_SAILLIE]
+    ys += [v for ab in CLIP_Y for v in ab]
     return mailler(plein_dessus, xs, ys, zs, plans_chanfrein(bas=False, haut=True))
 
 
@@ -327,11 +355,13 @@ def murs_dessus():
           CHANFREIN, LARGEUR - CHANFREIN]
     ys = [0, PAROI, LONGUEUR - PAROI, LONGUEUR, j, e, LONGUEUR - j, LONGUEUR - e, CHANFREIN, LONGUEUR - CHANFREIN,
           USB[0] - 1, USB[1] + 1]
-    zs = [COUPE - LEVRE_HAUTEUR, COUPE, HAUTEUR - DESSUS, z_haut]
+    zs = [COUPE - LEVRE_HAUTEUR, COUPE, HAUTEUR - DESSUS, z_haut, *CLIP_Z]
+    xs += [PAROI + LEVRE_JEU - CLIP_SAILLIE, LARGEUR - PAROI - LEVRE_JEU + CLIP_SAILLIE]
+    ys += [v for ab in CLIP_Y for v in ab]
     return mailler(plein, xs, ys, zs, plans_chanfrein(bas=False, haut=True))
 
 
-DIAM_ROND = 12.6       # diamètre des trous ronds : diamètre du capuchon + 0,5 mm
+DIAM_ROND = 13.2       # diamètre des trous ronds : capuchon de 12 mm + 1,2 mm (12,6 frottait à l'essai)
 
 
 def verifier(triangles):
